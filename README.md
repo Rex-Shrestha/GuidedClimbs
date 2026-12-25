@@ -63,3 +63,7 @@ The class diagram differs from the domain model in two places. A `Review` stores
 - **Factory:** `UserFactory` creates a `Tourist` or `Staff` object depending on the role. A new type of user could be added in one place.
 - **Observer:** `LoginSystem` notifies its observers when somebody logs in or out, and the GUI changes screen. `LoginSystem` knows nothing about the GUI, so coupling stays low.
 - **Singleton:** each database table, such as `Climbs`, is a Kotlin `object`, because there should only be one of each.
+
+## 6. Changes to the starter code
+
+**a) Login.** The starter kept the users in a list in the code. I moved them to the SQLite database, where `is_staff` decides whether the system creates a `Tourist` or a `Staff` object. A login screen replaces the console menu. I also had to correct `mainClass` in `desktopApp/build.gradle.kts`, because it named a package that does not exist.

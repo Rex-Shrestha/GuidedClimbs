@@ -17,7 +17,7 @@ dependencies {
 
 compose.desktop {
     application {
-        mainClass = "org.example.guidedclimbs.guidedclimbs_ae2_starter.MainKt"
+        mainClass = "org.example.guidedclimbs.ae2.MainKt"
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
