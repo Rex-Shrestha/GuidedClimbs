@@ -1,71 +1,65 @@
-# Guided Climbs - AE2 starting point
+# Guided Mountain Climbs: AE2 Report
 
-## Introduction 
+## 1. Domain model
 
-This is an implementation of the majority of the AE1 group project, though some functionality not required 
-for AE2 has been omitted.
+### Problems in the starter code
 
-It is *not* perfect by any means, indeed certain bad design decisions have been made deliberately, so you
-can improve upon it.
+- There was only one `User` class. Somebody was staff if their username was "admin", so there could only be one member of staff. Several methods repeated this check.
+- The leader of a climb was a `String`, not a `ClimbLeader`. You could not get the leader's email or experience from a climb, and editing a leader's name did not update their climbs.
+- There was no `Booking` class. Each `User` had a list of climbs instead.
+- Climbs had no date, so the system could not tell if a climb had already taken place.
 
-You **must** use this project as your starting point for AE2. Do **not** use your own group project
-solution, or any other starting point. It is setup already as a Kotlin Multiplatform project, so you can
-add Compose code to this without having to change any configuration files. You will, however, have to
-alter the `main()` (inside `desktopApp`) to create a `Window` and render your `App`, as shown in the
-notes. At the moment the `main()` simply launches a console app.
+### My classes and relationships
 
-If it does not build or run on your system **please let me know as soon as possible and by the end of term (Dec 18th) at the absolute latest**, and 
-ideally bring your laptop in. If there are problems it's likely to be due to version incompatibilities. 
-Do **NOT** simply give up and start a new and unrelated project.
+- **User, Tourist and Staff:** `Tourist` and `Staff` inherit the username, password and name from `User`. The system can check the type of user, and there can be many staff.
+- **Climb and ClimbLeader:** a climb has 0..1 leaders, because a new climb may not have one yet. One leader can lead many climbs.
+- **Booking:** a tourist can book many climbs, and a climb can have many tourists. Each `Booking` links one tourist to one climb, so it can be cancelled without changing either of them.
+- **Review:** each review is by one tourist about one climb. Tourists can write many reviews, and a climb can have none or many.
+- **ClimbSystem:** this represents the whole system, like `University` in the module notes.
 
-## Instructions
-
-
-You should begin AE2 by performing an *analysis and design* as directed in the brief. Create a domain model,
-use case diagrams, use case texts, sequence diagrams and finally a class diagram which **MUST** be derived
-from your sequence diagrams.
-
-Your diagrams *must* be added to the repo and you *must* make regular commits as you perform your analysis 
-and design.
-
-Then, and only then, begin coding. You will need to start with this initial code and adjust it so that it
-matches your sequence and class diagrams.
-
-You **must** make continuous Git commits as you code and push to GitHub.
-
-You **must** also continuously work on the report, as implied in the brief. Add to the report every time
-you add significant new analysis and design or coding content. Place the report in a separate Markdown
-file, `REPORT.md`.
+## 2. Use cases
 
 
-## General Kotlin Multiplatform project info (auto-generated)
+Booking a climb and viewing its reviews extend searching, because they are optional. Cancelling and reviewing extend viewing bookings for the same reason.
 
-This is a Kotlin Multiplatform project targeting Desktop (JVM).
+The use case texts led to these rules:
 
-* [/shared](./shared/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-    - [commonMain](./shared/src/commonMain/kotlin) is for code that’s common for all targets.
-    - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-      For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-      the [iosMain](./shared/src/iosMain/kotlin) folder would be the right place for such calls.
-      Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
-      folder is the appropriate location.
+- A tourist cannot book the same climb twice.
+- A climb can only be reviewed after its date has passed. A climb today can be reviewed from tomorrow.
+- A leader with hard experience can also lead moderate and easy climbs. A leader with only easy experience cannot lead a hard climb.
+- Approved reviews are shown by mountain, so tourists looking at a future climb can read reviews of earlier climbs there.
 
-### Running the apps
+## 3. Classes discovered during the design
 
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and
-options:
+The domain model only has classes from the real world. Some steps in the use cases and sequence diagrams did not fit any of them, so I added:
 
-- Desktop app:
-    - Hot reload: `./gradlew :desktopApp:hotRun --auto`
-    - Standard run: `./gradlew :desktopApp:run`
+- **DAO interfaces** (`UserDao`, `ClimbDao`, `ClimbLeaderDao`, `BookingDao`, `ReviewDao`) to read and save data. This keeps database code out of `ClimbSystem`.
+- **LoginSystem** to handle logging in, which is a separate job from climbs and bookings.
+- **UserFactory** to create a `Tourist` or a `Staff` object.
+- **Observer and Observable** to tell the GUI when the user has changed.
 
-### Running tests
+## 4. Separation of concerns, coupling and cohesion
 
-Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
+In the starter, `ClimbSystem` stored the data, showed the menu, read the input and printed the results. Most of it would need rewriting to work with a GUI.
 
-- Desktop tests: `./gradlew :shared:jvmTest`
+My design has three parts:
 
----
+- The GUI shows information and passes on what the user chose.
+- `ClimbSystem` contains the rules.
+- The DAOs read and save data.
 
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
+The GUI never sends a message to a DAO, as the sequence diagrams show.
+
+**Low coupling:** `ClimbSystem` only uses the DAO interfaces, so it does not know about Exposed or SQLite. To change the database I would write new DAO classes, and `ClimbSystem` and the GUI would stay the same.
+
+**High cohesion:** each class has one job and uses its own data. For example, a `Climb` knows if it is completed, and a `ClimbLeader` knows which climbs they can lead.
+
+## 5. Class diagram and design patterns
+
+
+The class diagram differs from the domain model in two places. A `Review` stores the reviewer's name and mountain name as text, and a `Booking` stores the user's ID. The system does not need the whole objects to show them.
+
+- **Facade:** `ClimbSystem` gives the GUI one simple class to use. Booking needs several checks and two DAOs, but the GUI only calls `bookClimb()`.
+- **Factory:** `UserFactory` creates a `Tourist` or `Staff` object depending on the role. A new type of user could be added in one place.
+- **Observer:** `LoginSystem` notifies its observers when somebody logs in or out, and the GUI changes screen. `LoginSystem` knows nothing about the GUI, so coupling stays low.
+- **Singleton:** each database table, such as `Climbs`, is a Kotlin `object`, because there should only be one of each.
